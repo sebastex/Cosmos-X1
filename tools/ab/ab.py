@@ -119,8 +119,8 @@ def script(test):
         random.Random(5).shuffle(order)
         t = ['still:1'] + [f'rest:120;assoc:{w}:40' for w in order] + ['rest:300'] + [f'rest:120;assoc:{w}:40' for w in order]
         return ';'.join(out + t)
-    if test == 'comp10':  # pattern completion (I-01a): rep10 lessons, then each word cued by a share of its shape
-        words = quick.words(100)[:10]
+    if test.startswith('comp'):  # pattern completion (I-01a): repN lessons, then each word cued by a share of its shape
+        words = quick.words(100)[:int(test[4:])]
         t = ['still:1']
         for frac in COMP_FRACS:
             t += [f'rest:150;repeat:{w}:8:30:{frac}' for w in words]
@@ -235,22 +235,23 @@ def top(r):
 
 def score_word(test, path):
     test = test.rstrip('s') if test.endswith('s') and not test.startswith('gauge') else test
-    if test == 'comp10':
-        words = quick.words(100)[:10]
+    if test.startswith('comp'):
+        nw = int(test[4:])
+        words = quick.words(100)[:nw]
         rows = rows_of(path, 'REPEAT')
-        if len(rows) < 10 * len(COMP_FRACS) + len(NEW):
+        if len(rows) < nw * len(COMP_FRACS) + len(NEW):
             return None
         def own(r):
             m = re.search(r'\| own ([-0-9.]+)', r['plan'])
             return float(m.group(1)) if m else None
         out = {}
         for i, frac in enumerate(COMP_FRACS):
-            blk = rows[10 * i:10 * i + 10]
+            blk = rows[nw * i:nw * i + nw]
             ow = [o for o in map(own, blk) if o is not None]
             out[f'F{frac}'] = {'top': sum(top(r) == r['heard'] for r in blk), 'said': sum(r['said'] == r['heard'] for r in blk),
                                'wrong': sum(bool(r['said']) and r['said'] != r['heard'] for r in blk),
                                'own': round(sum(ow) / len(ow), 3) if ow else None}
-        new = rows[10 * len(COMP_FRACS):10 * len(COMP_FRACS) + len(NEW)]
+        new = rows[nw * len(COMP_FRACS):nw * len(COMP_FRACS) + len(NEW)]
         out['new_said'] = [r['said'] or '-' for r in new]
         out['false_alarms'] = sum(bool(r['said']) for r in new)
         return out
