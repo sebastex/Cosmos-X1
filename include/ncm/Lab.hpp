@@ -100,6 +100,7 @@ public:
             // encoding mode (learned loops muted), since recall mode in lessons made one blob.
             setMode(allowLearning ? (cfg_.familiar_rate_only > 0.5f ? 1.0f : float(1.0 - guess)) : 0.0f, false);
             cueRecall_ = !allowLearning; // recall_hold: this input was a cue heard with learning off
+            if (recallNoiseOn_) m_->setNoise(0.0f, 0.0f), recallNoiseOn_ = false; // input ends the recall nudges
             heldTicks_ = 0;
         } else {
             m_->clearSensoryInput();
@@ -114,6 +115,10 @@ public:
                               (cfg_.recall_window <= 0.0f || float(heldTicks_) < cfg_.recall_window);
             if (hold) ++heldTicks_;
             setMode(hold ? 0.0f : silenceSuppressed_ ? 1.0f : 0.0f, true);
+            if (cfg_.recall_noise > 0.0f && hold != recallNoiseOn_) { // recall_noise: faint nudges while recall is held
+                m_->setNoise(hold ? cfg_.recall_noise : 0.0f, hold ? cfg_.recall_noise_prob : 0.0f);
+                recallNoiseOn_ = hold;
+            }
         }
 
         auto t0 = Clock::now();
@@ -421,6 +426,7 @@ private:
     float mode_ = 1.0f; // encoding/recall mode actually applied (the matrix starts suppressed)
     bool wasSilent_ = true; // the previous tick had no input
     bool cueRecall_ = false; // recall_hold: the last heard input had learning off (not saved in the state)
+    bool recallNoiseOn_ = false; // recall_noise: the recall nudges are on
     uint32_t heldTicks_ = 0; // recall_hold: silent ticks held since the last input (recall_window)
     float arousal_ = 1.0f; // charge: learning multiplier while hearing (1 = calm)
 

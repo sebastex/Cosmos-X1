@@ -432,6 +432,14 @@ struct Config {
     // mode climbs as before, so an echo or hum cannot carry across a long rest into the next cue or
     // lesson. 30 covers the repeat / complete readout (31 looks). 0 = until the next input.
     float recall_window = 30.0f;
+    // area_cap s > 0 (memory fix): one top-k contest per area (field / w-slice), k = s x voxels per area, plus
+    // area_floor (share of the area's strongest drive a winner must reach), instead of the local winners3 contest.
+    float area_cap = 0.0f;
+    float area_floor = 0.0f;
+    // recall_noise (memory fix; blends are only stable at low noise - Amit, Gutfreund & Sompolinsky): while
+    // recall_hold holds, faint random nudges (level, share of voxels per 3D step) shake the state out of blends.
+    float recall_noise = 0.0f;
+    float recall_noise_prob = 0.005f;
     // bind_clean 1 (audit-01 finding 3a): the word-end (space) tick's 3D step does not add to the
     // word trace, so learnWord binds only the word's own cells, not the space's cells that every
     // word shares (one hub for all words pulled recall toward a blend).

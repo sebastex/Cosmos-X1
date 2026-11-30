@@ -1540,7 +1540,37 @@ void NeuralCellularMatrix::step3D() {
     }
 
     // Pass 2: competition within each field over the inhibition radius, then homeostasis.
+    // area_cap (memory fix, skills/solo-assembly-calculus.md + deep-small-brains.md): one contest per area (field /
+    // w-slice) instead of top winners3 in every small neighbourhood - the k = area_cap x area strongest voxels anywhere
+    // in the area win (Assembly Calculus k-cap; the fly's one global inhibition neuron), and only if their drive
+    // reaches area_floor x the area's strongest drive, so fewer fire when the evidence is weak (Willshaw threshold).
+    std::array<float, kFields> areaKth{}, areaMax{};
+    const bool areaCap = cfg_.area_cap > 0.0f;
+    if (areaCap) {
+        for (uint32_t af = uint32_t(size_t(vBegin) / Vf_); af < kFields && size_t(af) * Vf_ < size_t(vEnd); ++af) {
+            std::vector<float> d;
+            d.reserve(4096);
+            for (size_t v = size_t(af) * Vf_; v < size_t(af + 1) * Vf_; ++v)
+                if (drive[v] > 0.0f) d.push_back(drive[v]);
+            const size_t k = std::max<size_t>(1, size_t(cfg_.area_cap * float(Vf_) + 0.5f));
+            if (d.empty()) { areaKth[af] = 1e30f; areaMax[af] = 1e30f; continue; }
+            const size_t kk = std::min(k, d.size());
+            std::nth_element(d.begin(), d.begin() + long(kk - 1), d.end(), std::greater<float>());
+            areaKth[af] = d[kk - 1];
+            areaMax[af] = *std::max_element(d.begin(), d.end());
+        }
+    }
     auto compete = [&](size_t v) -> float { // one voxel's competition; writes its output, returns its mean
+        if (areaCap) {
+            const uint32_t af = uint32_t(v / Vf_);
+            const bool wins = drive[v] > 0.0f && drive[v] >= areaKth[af] && drive[v] >= cfg_.area_floor * areaMax[af];
+            if (!wins) {
+                for (uint32_t c = 0; c < C3; ++c) out[v * C3 + c] = 0.0f;
+                return 0.0f;
+            }
+            return competeCell<C3>(out + v * C3, drive[v], v, nullptr, 0, drive, cfg_.winners3, cfg_.fire_threshold3,
+                                   cfg_.fire_gain3); // no rivals: the winner's own firing curve only
+        }
         const uint32_t x = uint32_t(v % N);
         const uint32_t y = uint32_t((v / N) % N);
         const uint32_t z = uint32_t((v / (size_t(N) * N)) % N);
