@@ -2053,7 +2053,7 @@ int runScriptTest(const Config& cfg) {
     // firstWait: silent ticks it may wait for its first letter; doubles: the letter just said may come again
     // once a silent tick has passed (for "apple"); leadSpace: a space before any letter does not end it.
     auto speakOut = [&](Session& ss, uint64_t maxN, float selfFrac, bool learnOn, int firstWait = 8, bool doubles = false,
-                        bool leadSpace = false) {
+                        bool leadSpace = false, uint64_t letterHold = 1) {
         const std::string letters = " abcdefghijklmnopqrstuvwxyz";
         std::string said;
         char last = 0;
@@ -2080,7 +2080,7 @@ int runScriptTest(const Config& cfg) {
             if (!pick || pick == ' ') break;
             said += pick;
             last = pick;
-            ss.present(std::string(1, pick), 1, selfFrac, learnOn, UINT64_MAX); // it hears itself
+            ss.present(std::string(1, pick), letterHold, selfFrac, learnOn, UINT64_MAX); // it hears itself (held letterHold ticks)
         }
         return said;
     };
@@ -3196,13 +3196,16 @@ int runScriptTest(const Config& cfg) {
                 s.mouthTeacher(learn ? w[0] : 0);
                 s.presentShape(w, hold, learn);
                 s.present(" ", 1, 1.0f, learn, UINT64_MAX);
+                // spell_hold: each spelled letter is held this many ticks, so the slower levels see every letter on its
+                // own (1 tick per letter blurred several letters into one deep moment: "msmsms").
+                const uint64_t lh = std::max<uint64_t>(1, uint64_t(cfg.spell_hold + 0.5f));
                 for (size_t q = 0; q < w.size(); ++q) {
                     s.mouthTeacher(learn ? (q + 1 < w.size() ? w[q + 1] : ' ') : 0);
-                    s.present(std::string(1, w[q]), 1, 1.0f, learn, UINT64_MAX);
+                    s.present(std::string(1, w[q]), lh, 1.0f, learn, UINT64_MAX);
                 }
                 s.mouthTeacher(0);
                 s.silence(rest, learn);
-                tick += hold + 1 + w.size() + rest;
+                tick += hold + 1 + w.size() * lh + rest;
             }
         } else if (op == "spellout" && cfg.word_shape > 0.5f) {
             // spellout:WORD:MAX - the own-voice test (no learning, no word list): Cosmos hears WORD as its shape, then
@@ -3213,7 +3216,8 @@ int runScriptTest(const Config& cfg) {
             const uint64_t hold = cfg.word_hold > 0.5f ? uint64_t(cfg.word_hold + 0.5f) : 8;
             s.presentShape(w, hold, false);
             s.present(" ", 1, 1.0f, false, UINT64_MAX);
-            const std::string said = speakOut(s, maxN, std::clamp(1.0f - cfg.self_voice, 0.05f, 1.0f), false, 12, true, true);
+            const std::string said = speakOut(s, maxN, std::clamp(1.0f - cfg.self_voice, 0.05f, 1.0f), false, 12, true, true,
+                                              std::max<uint64_t>(1, uint64_t(cfg.spell_hold + 0.5f)));
             std::printf("SPELL {\"heard\": \"%s\", \"said\": \"%s\"}\n", w.c_str(), said.c_str());
             tick += hold + 1 + 2 * maxN;
         } else if (op == "charge") {

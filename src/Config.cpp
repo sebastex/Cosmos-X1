@@ -320,6 +320,7 @@ std::map<std::string, float*> settingTable(Config& c) {
         {"word_say_min", &c.word_say_min},
         {"word_say_margin", &c.word_say_margin},
         {"word_mouth_from", &c.word_mouth_from},
+        {"spell_hold", &c.spell_hold},
         {"word_repeat_letters", &c.word_repeat_letters},
         {"read_mouth", &c.read_mouth},
         {"read_gap", &c.read_gap},

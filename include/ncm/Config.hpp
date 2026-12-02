@@ -627,7 +627,10 @@ struct Config {
     float word_repeat_letters = 0.0f; // word_shape: the repeat test also plays the letters before the shape (old)
     float read_mouth = 0.0f;          // read op: the mouth shows the word's shape while its letters are seen
     float read_gap = 0.0f;            // read op: the letters end with a space (the written word's end) before the shape
-    float word_mouth_from = 0.0f; // diagnostic: the mouth is taught only from the Nth word lesson on (0 = all)
+    float word_mouth_from = 0.0f;
+    // spell_hold: ticks each letter lasts when spelling aloud (spell lessons and spellout's own voice), so the slower
+    // levels see each letter on its own; 1 = one tick per letter (blurred letters together).
+    float spell_hold = 1.0f; // diagnostic: the mouth is taught only from the Nth word lesson on (0 = all)
     // Self-model step 1 (2026-11-19): an inner sense with its OWN entry point. self_sense fed the brain's
     // state through the ear and blurred the letters; here the state (surprise level x mood, 12 states) is
     // shown on the sheet cells of a separate face (x = 0 of field inner_field: 1 Memory, 2 Reasoning),
