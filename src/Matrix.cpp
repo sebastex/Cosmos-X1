@@ -639,6 +639,7 @@ void NeuralCellularMatrix::initSurfaces() {
     const size_t lines = cfg_.surfaceLines();
     sensoryQ_.resize(lines);
     motorQ_.resize(lines);
+    if (cfg_.speak_ior > 0.0f) motorLineOf_.assign(Q_, -1), motorIOR_.assign(lines, 0.0f);
     innerQ_.resize(lines);
     sensoryDrive_.assign(lines, 0);
     motorDrive_.assign(lines, 0);
@@ -652,6 +653,7 @@ void NeuralCellularMatrix::initSurfaces() {
                 const size_t vout = voxelIndex(uint32_t(Field::Output), N_ - 1, y, z);
                 sensoryQ_[s] = uint32_t(vin * SS_ + cell);
                 motorQ_[s] = uint32_t(vout * SS_ + cell);
+                if (cfg_.speak_ior > 0.0f) motorLineOf_[vout * SS_ + cell] = int32_t(s);
                 const uint32_t fi = uint32_t(std::clamp(cfg_.inner_field, 0.0f, float(kFields - 1)) + 0.5f);
                 innerQ_[s] = uint32_t(voxelIndex(fi, cfg_.inner_face > 0.5f ? N_ - 1 : 0, y, z) * SS_ + cell);
             }
@@ -674,6 +676,12 @@ void NeuralCellularMatrix::clampMotor(const std::vector<uint32_t>& active_lines)
 }
 
 void NeuralCellularMatrix::releaseMotor() { motorOn_ = false; }
+
+void NeuralCellularMatrix::inhibitMotor(const std::vector<uint32_t>& active_lines, float amount) {
+    if (motorIOR_.empty()) return;
+    for (uint32_t s : active_lines)
+        if (s < motorIOR_.size()) motorIOR_[s] += amount;
+}
 
 void NeuralCellularMatrix::clampMotorSheets(const std::vector<uint32_t>& active_lines) {
     motorSheetDrive_.assign(motorQ_.size(), uint8_t(0));
@@ -833,6 +841,10 @@ void NeuralCellularMatrix::step1D() {
     }
 
     applySurfaceClamps();
+    if (!motorIOR_.empty()) { // speak_ior: the held-back letters recover over speak_ior_tau ticks
+        const float keep = 1.0f - 1.0f / std::max(1.0f, cfg_.speak_ior_tau);
+        for (float& x : motorIOR_) x *= keep;
+    }
     s1_.swap();
     lineQuietCur_.swap(lineQuietNext_);
     if (mt1_.on()) { // microtubules of the line cells, on the 1D clock
@@ -951,6 +963,11 @@ void NeuralCellularMatrix::step2D() {
             parentShare2_[q] = after > 0.0f ? std::clamp((after - before) / after, 0.0f, 1.0f) : 0.0f;
         }
 
+        if (!motorIOR_.empty() && motorLineOf_[q] >= 0) { // speak_ior: a letter just said is held back
+            const float k = motorIOR_[size_t(motorLineOf_[q])];
+            if (k > 0.0f)
+                for (uint32_t c = 0; c < C2; ++c) in[c] -= k;
+        }
         if (mt2_.on()) mt2_.addPush(q, in, cfg_.mt_decay);
         drive2_[q] = activateCell<C2>(in, out + q * C2,
                                       theta[q] + (divisiveFatigue ? 0.0f : lp.fatigue_gain * fatigue2_[q]),

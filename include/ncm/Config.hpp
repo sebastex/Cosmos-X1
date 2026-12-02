@@ -633,7 +633,12 @@ struct Config {
     float spell_hold = 1.0f;
     // spell_gap: silent ticks between hearing the word and spelling it in spell lessons (longer than line_len, so the
     // word's echo has left the belts); 0 = the letters follow at once.
-    float spell_gap = 0.0f; // diagnostic: the mouth is taught only from the Nth word lesson on (0 = all)
+    float spell_gap = 0.0f;
+    // speak_ior (competitive queuing: Grossberg 1978; Houghton 1990; Bullock & Rhodes 2003): when Cosmos says a letter,
+    // that letter's mouth cells get this much inhibition, fading over speak_ior_tau ticks, so the plan's next strongest
+    // letter comes out next instead of the same one again. 0 = off.
+    float speak_ior = 0.0f;
+    float speak_ior_tau = 60.0f; // diagnostic: the mouth is taught only from the Nth word lesson on (0 = all)
     // Self-model step 1 (2026-11-19): an inner sense with its OWN entry point. self_sense fed the brain's
     // state through the ear and blurred the letters; here the state (surprise level x mood, 12 states) is
     // shown on the sheet cells of a separate face (x = 0 of field inner_field: 1 Memory, 2 Reasoning),

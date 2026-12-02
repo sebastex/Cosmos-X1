@@ -322,6 +322,8 @@ std::map<std::string, float*> settingTable(Config& c) {
         {"word_mouth_from", &c.word_mouth_from},
         {"spell_hold", &c.spell_hold},
         {"spell_gap", &c.spell_gap},
+        {"speak_ior", &c.speak_ior},
+        {"speak_ior_tau", &c.speak_ior_tau},
         {"word_repeat_letters", &c.word_repeat_letters},
         {"read_mouth", &c.read_mouth},
         {"read_gap", &c.read_gap},

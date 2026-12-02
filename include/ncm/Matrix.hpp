@@ -141,6 +141,9 @@ public:
     // surface line) are set to a letter's fingerprint while it is heard in a lesson, so the usual
     // learning ties "what came before" to "the mouth says this". readMotorSheets: those that fire.
     void clampMotorSheets(const std::vector<uint32_t>& active_lines);
+    // speak_ior (competitive queuing): the mouth cells of a letter just said are inhibited for a while, so the next
+    // strongest letter of the plan comes out instead of the same one again (inhibition of return).
+    void inhibitMotor(const std::vector<uint32_t>& active_lines, float amount);
     void releaseMotorSheets() { motorSheetOn_ = false; }
     std::vector<uint32_t> readMotorSheets() const;
     // Diagnostic: per mouth line, the learned downward drive into its sheet cell right now (strongest
@@ -503,6 +506,8 @@ private:
     // Surfaces: surface line index -> sheet cell index q.
     std::vector<uint32_t> sensoryQ_;
     std::vector<uint32_t> motorQ_;
+    std::vector<int32_t> motorLineOf_; // speak_ior: sheet cell -> motor surface line (-1 = not a mouth cell)
+    std::vector<float> motorIOR_;      // speak_ior: inhibition per motor line, fading over speak_ior_tau ticks
     std::vector<uint8_t> sensoryDrive_;
     std::vector<uint8_t> motorDrive_;
     bool sensoryOn_ = false;

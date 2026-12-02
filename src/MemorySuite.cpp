@@ -2080,6 +2080,8 @@ int runScriptTest(const Config& cfg) {
             if (!pick || pick == ' ') break;
             said += pick;
             last = pick;
+            if (cfg.speak_ior > 0.0f) // competitive queuing: the letter just said is held back for a while
+                const_cast<NeuralCellularMatrix&>(ss.matrix()).inhibitMotor(ss.codebook().fingerprint(char32_t(uint8_t(pick))), cfg.speak_ior);
             ss.present(std::string(1, pick), letterHold, selfFrac, learnOn, UINT64_MAX); // it hears itself (held letterHold ticks)
         }
         return said;
