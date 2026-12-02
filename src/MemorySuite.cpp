@@ -3183,6 +3183,39 @@ int runScriptTest(const Config& cfg) {
         } else if (op == "lesion") {
             const float p = float(std::atof(f.size() > 1 ? f[1].c_str() : "0.1"));
             const_cast<NeuralCellularMatrix&>(s.matrix()).lesion(p);
+        } else if (op == "spell" && cfg.word_shape > 0.5f) {
+            // spell:WORD:N:REST - spelling aloud (own voice, dev/design-voice.md). Cosmos hears the word as its shape;
+            // then a teacher spells it, and Cosmos hears each letter while its mouth is shown the NEXT letter (one beat
+            // early), so it learns "this word, then this letter" and "this letter, then the next". The first letter is
+            // shown on the mouth already during the word's shape and its space. The last letter is followed by a space
+            // (the end of the spelling).
+            const std::string w = f.size() > 1 ? f[1] : "";
+            const uint64_t n = num(f, 2, 1), rest = num(f, 3, 40);
+            const uint64_t hold = cfg.word_hold > 0.5f ? uint64_t(cfg.word_hold + 0.5f) : 8;
+            for (uint64_t k = 0; k < n && !w.empty(); ++k) {
+                s.mouthTeacher(learn ? w[0] : 0);
+                s.presentShape(w, hold, learn);
+                s.present(" ", 1, 1.0f, learn, UINT64_MAX);
+                for (size_t q = 0; q < w.size(); ++q) {
+                    s.mouthTeacher(learn ? (q + 1 < w.size() ? w[q + 1] : ' ') : 0);
+                    s.present(std::string(1, w[q]), 1, 1.0f, learn, UINT64_MAX);
+                }
+                s.mouthTeacher(0);
+                s.silence(rest, learn);
+                tick += hold + 1 + w.size() + rest;
+            }
+        } else if (op == "spellout" && cfg.word_shape > 0.5f) {
+            // spellout:WORD:MAX - the own-voice test (no learning, no word list): Cosmos hears WORD as its shape, then
+            // speaks on its own - each beat the mouth's letter is read against the 26 letters (+ space = stop), it
+            // hears itself say it, and goes on (speakOut). Prints what it spelled.
+            const std::string w = f.size() > 1 ? f[1] : "";
+            const uint64_t maxN = num(f, 2, w.size() + 3);
+            const uint64_t hold = cfg.word_hold > 0.5f ? uint64_t(cfg.word_hold + 0.5f) : 8;
+            s.presentShape(w, hold, false);
+            s.present(" ", 1, 1.0f, false, UINT64_MAX);
+            const std::string said = speakOut(s, maxN, std::clamp(1.0f - cfg.self_voice, 0.05f, 1.0f), false, 12, true, true);
+            std::printf("SPELL {\"heard\": \"%s\", \"said\": \"%s\"}\n", w.c_str(), said.c_str());
+            tick += hold + 1 + 2 * maxN;
         } else if (op == "charge") {
             // charge:X - an emotionally charged stretch (Jung's feeling-toned complexes): learning while hearing is
             // X times stronger until charge:1.

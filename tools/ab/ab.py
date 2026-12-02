@@ -119,6 +119,10 @@ def script(test):
         random.Random(5).shuffle(order)
         t = ['still:1'] + [f'rest:120;assoc:{w}:40' for w in order] + ['rest:300'] + [f'rest:120;assoc:{w}:40' for w in order]
         return ';'.join(out + t)
+    if test.startswith('spell'):  # own voice: spelling lessons (hear the shape, then the letters), then it spells alone
+        words = quick.words(100)[:int(test[5:])]
+        t = ['still:1'] + [f'rest:150;spellout:{w}' for w in words + NEW]
+        return ';'.join(lessons(words, 'spell') + t)
     if test.startswith('comp'):  # pattern completion (I-01a): repN lessons, then each word cued by a share of its shape
         words = quick.words(100)[:int(test[4:])]
         t = ['still:1']
@@ -235,6 +239,24 @@ def top(r):
 
 def score_word(test, path):
     test = test.rstrip('s') if test.endswith('s') and not test.startswith('gauge') else test
+    if test.startswith('spell'):
+        nw = int(test[5:])
+        words = quick.words(100)[:nw]
+        rows = rows_of(path, 'SPELL')
+        if len(rows) < nw:
+            return None
+        known = rows[:nw]
+        def prefix(a, b):
+            n = 0
+            while n < min(len(a), len(b)) and a[n] == b[n]:
+                n += 1
+            return n
+        loops = sum(1 for r in known if len(r['said']) >= 4 and len(set(r['said'][-4:])) <= 2)
+        return {'words_right': sum(r['said'] == r['heard'] for r in known),
+                'first_letter': sum(bool(r['said']) and r['said'][0] == r['heard'][0] for r in known),
+                'letters_in_order': round(sum(prefix(r['said'], r['heard']) for r in known) / max(1, sum(len(r['heard']) for r in known)), 3),
+                'silent': sum(not r['said'] for r in known), 'repeat_loops': loops, 'chance_first': round(nw / 26, 1),
+                'sample': [(r['heard'], r['said'] or '-') for r in rows[:6]], 'never_learnt': [r['said'] or '-' for r in rows[nw:]]}
     if test.startswith('comp'):
         nw = int(test[4:])
         words = quick.words(100)[:nw]
