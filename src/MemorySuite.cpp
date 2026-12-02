@@ -3196,7 +3196,11 @@ int runScriptTest(const Config& cfg) {
             const uint64_t n = num(f, 2, 1), rest = num(f, 3, 40);
             const uint64_t hold = cfg.word_hold > 0.5f ? uint64_t(cfg.word_hold + 0.5f) : 8;
             for (uint64_t k = 0; k < n && !w.empty(); ++k) {
-                s.mouthTeacher(learn ? w[0] : 0);
+                // spell_plan f > 0 (competitive queuing): while the word is heard, the mouth is shown the word's whole
+                // letter plan - every letter at once, each later one fainter (share 1 - f x place), so the word holds
+                // the order; speak_ior then says the strongest, holds it back, and the next comes out.
+                if (learn && cfg.spell_plan > 0.0f) s.mouthPlan(w, cfg.spell_plan);
+                else s.mouthTeacher(learn ? w[0] : 0);
                 s.presentShape(w, hold, learn);
                 s.present(" ", 1, 1.0f, learn, UINT64_MAX);
                 // spell_gap: a pause after the word, longer than its echo on the belts, so the word's cells are linked
@@ -3225,7 +3229,7 @@ int runScriptTest(const Config& cfg) {
             s.present(" ", 1, 1.0f, false, UINT64_MAX);
             const std::string said = speakOut(s, maxN, std::clamp(1.0f - cfg.self_voice, 0.05f, 1.0f), false, 12, true, true,
                                               std::max<uint64_t>(1, uint64_t(cfg.spell_hold + 0.5f)),
-                                              uint64_t(std::max(0.0f, cfg.spell_gap) + 0.5f));
+                                              uint64_t(std::max(0.0f, cfg.spellout_gap) + 0.5f));
             std::printf("SPELL {\"heard\": \"%s\", \"said\": \"%s\"}\n", w.c_str(), said.c_str());
             tick += hold + 1 + 2 * maxN;
         } else if (op == "charge") {

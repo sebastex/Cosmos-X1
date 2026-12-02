@@ -637,6 +637,11 @@ struct Config {
     // speak_ior (competitive queuing: Grossberg 1978; Houghton 1990; Bullock & Rhodes 2003): when Cosmos says a letter,
     // that letter's mouth cells get this much inhibition, fading over speak_ior_tau ticks, so the plan's next strongest
     // letter comes out next instead of the same one again. 0 = off.
+    // spell_plan f > 0: spell lessons show the mouth the word's whole letter plan (all letters, later ones fainter by f)
+    // while the word is heard, instead of only its first letter (competitive queuing's plan). 0 = first letter only.
+    float spell_plan = 0.0f;
+    // spellout_gap: in the spellout test, silent ticks after the first letter is read, before Cosmos hears itself.
+    float spellout_gap = 0.0f;
     float speak_ior = 0.0f;
     float speak_ior_tau = 60.0f; // diagnostic: the mouth is taught only from the Nth word lesson on (0 = all)
     // Self-model step 1 (2026-11-19): an inner sense with its OWN entry point. self_sense fed the brain's
