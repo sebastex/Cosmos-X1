@@ -630,7 +630,10 @@ struct Config {
     float word_mouth_from = 0.0f;
     // spell_hold: ticks each letter lasts when spelling aloud (spell lessons and spellout's own voice), so the slower
     // levels see each letter on its own; 1 = one tick per letter (blurred letters together).
-    float spell_hold = 1.0f; // diagnostic: the mouth is taught only from the Nth word lesson on (0 = all)
+    float spell_hold = 1.0f;
+    // spell_gap: silent ticks between hearing the word and spelling it in spell lessons (longer than line_len, so the
+    // word's echo has left the belts); 0 = the letters follow at once.
+    float spell_gap = 0.0f; // diagnostic: the mouth is taught only from the Nth word lesson on (0 = all)
     // Self-model step 1 (2026-11-19): an inner sense with its OWN entry point. self_sense fed the brain's
     // state through the ear and blurred the letters; here the state (surprise level x mood, 12 states) is
     // shown on the sheet cells of a separate face (x = 0 of field inner_field: 1 Memory, 2 Reasoning),

@@ -3196,6 +3196,10 @@ int runScriptTest(const Config& cfg) {
                 s.mouthTeacher(learn ? w[0] : 0);
                 s.presentShape(w, hold, learn);
                 s.present(" ", 1, 1.0f, learn, UINT64_MAX);
+                // spell_gap: a pause after the word, longer than its echo on the belts, so the word's cells are linked
+                // to its FIRST letter only (shown while it is heard), not to the letters spelled while it still echoes.
+                const uint64_t gap = uint64_t(std::max(0.0f, cfg.spell_gap) + 0.5f);
+                if (gap) s.mouthTeacher(0), s.silence(gap, learn), tick += gap;
                 // spell_hold: each spelled letter is held this many ticks, so the slower levels see every letter on its
                 // own (1 tick per letter blurred several letters into one deep moment: "msmsms").
                 const uint64_t lh = std::max<uint64_t>(1, uint64_t(cfg.spell_hold + 0.5f));
