@@ -116,6 +116,9 @@ public:
     // learned links did not predict (0 = fully expected, 1 = all new). Kept until the next call.
     float predictSurprise();
     float lastSurprise() const { return lastSurprise_; }
+    // inspect (diagnostics): each voxel's learned input and all its positive input on the last 3D step.
+    const AVec<float>& diagLearned() const { return diagPlastic3_; }
+    const AVec<float>& diagTotalInput() const { return diagInput3_; }
 
     // Field roles: a word ends here. The Memory field forgets its order window and pauses learning
     // for a few 3D steps, so it never links one word to the next.

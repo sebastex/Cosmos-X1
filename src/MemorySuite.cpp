@@ -3186,6 +3186,87 @@ int runScriptTest(const Config& cfg) {
         } else if (op == "lesion") {
             const float p = float(std::atof(f.size() > 1 ? f[1].c_str() : "0.1"));
             const_cast<NeuralCellularMatrix&>(s.matrix()).lesion(p);
+        } else if (op == "inspect" && cfg.word_shape > 0.5f) {
+            // inspect:WORD:KIND:TICKS - the whole path, tick by tick (read only). KIND: hear = the word's shape and its
+            // space; read = its letters and a space; plan = the shape and space, then silence (the mouth's letter plan).
+            // First a reference: the deep state at the first look after hearing the whole shape cleanly. Then one INSPECT
+            // line per tick: input, mode, surprise, active share per level and field, learned share of each field's
+            // input, closeness of each field to the reference, the mouth's overlap with the word's shape, with each of its
+            // letters in order, and the mouth's top 3 letters.
+            const std::string w = f.size() > 1 ? f[1] : "";
+            const std::string kind = f.size() > 2 ? f[2] : "hear";
+            const uint64_t T = num(f, 3, 40);
+            const uint64_t hold = cfg.word_hold > 0.5f ? uint64_t(cfg.word_hold + 0.5f) : 8;
+            const auto& mat = s.matrix();
+            const size_t VF = mat.voxelState().size() / C3 / kFields;
+            s.presentShape(w, hold, false);
+            s.present(" ", 1, 1.0f, false, UINT64_MAX);
+            const std::vector<double> ref(mat.voxelState().begin(), mat.voxelState().end());
+            s.silence(150, false);
+            const std::vector<uint32_t> shape = s.wordShape(w);
+            const std::string alphabet = " abcdefghijklmnopqrstuvwxyz";
+            auto overlap = [](const std::vector<uint32_t>& on, const std::vector<uint32_t>& fp) {
+                size_t hit = 0;
+                for (uint32_t q : fp) hit += std::binary_search(on.begin(), on.end(), q) ? 1 : 0;
+                return fp.empty() ? 0.0 : double(hit) / double(fp.size());
+            };
+            std::vector<char> inputs;
+            if (kind == "read") { for (char c : w) inputs.push_back(c); inputs.push_back(' '); }
+            else { for (uint64_t t = 0; t < hold; ++t) inputs.push_back('#'); inputs.push_back(' '); }
+            const uint64_t total = inputs.size() + T;
+            for (uint64_t t = 0; t < total; ++t) {
+                const char in = t < inputs.size() ? inputs[t] : 0;
+                if (in == '#') s.presentShape(w, 1, false);
+                else if (in) s.present(std::string(1, in), 1, 1.0f, false, UINT64_MAX);
+                else s.silence(1, false);
+                const MatrixStats st = mat.computeStats(false);
+                const auto& vs = mat.voxelState();
+                const auto& dl = mat.diagLearned();
+                const auto& di = mat.diagTotalInput();
+                std::vector<uint32_t> on = mat.readMotorSheets();
+                std::sort(on.begin(), on.end());
+                char b[160];
+                std::string j = "{\"word\":\"" + w + "\",\"kind\":\"" + kind + "\",\"t\":" + std::to_string(t) + ",\"in\":\"" +
+                                (in == 0 ? std::string("") : in == ' ' ? std::string("_") : std::string(1, in)) + "\"";
+                std::snprintf(b, sizeof b, ",\"mode\":%.3f,\"sur\":%.3f", double(s.lastMode()), double(mat.lastSurprise()));
+                j += b;
+                auto arr = [&](const char* name, const std::array<double, kFields>& a) {
+                    j += std::string(",\"") + name + "\":[";
+                    for (uint32_t k = 0; k < kFields; ++k) { std::snprintf(b, sizeof b, "%s%.4f", k ? "," : "", a[k]); j += b; }
+                    j += "]";
+                };
+                arr("line", st.line.active_fraction);
+                arr("sheet", st.sheet.active_fraction);
+                arr("vox", st.voxel.active_fraction);
+                std::array<double, kFields> learned{}, closeness{};
+                const std::vector<double> cur(vs.begin(), vs.end());
+                for (uint32_t k = 0; k < kFields; ++k) {
+                    double l = 0, a = 0;
+                    for (size_t v = k * VF; v < (k + 1) * VF && v < dl.size(); ++v) l += std::max(0.0f, dl[v]), a += di[v];
+                    learned[k] = a > 0 ? l / a : 0.0;
+                    closeness[k] = lab::cosine(ref, cur, k * VF * C3, (k + 1) * VF * C3);
+                }
+                arr("learned_share", learned);
+                arr("ref", closeness);
+                std::snprintf(b, sizeof b, ",\"mouth_word\":%.4f,\"letters\":[", overlap(on, shape));
+                j += b;
+                for (size_t q = 0; q < w.size(); ++q) {
+                    std::snprintf(b, sizeof b, "%s%.3f", q ? "," : "", overlap(on, s.codebook().fingerprint(char32_t(uint8_t(w[q])))));
+                    j += b;
+                }
+                std::vector<std::pair<double, char>> tops;
+                for (char c : alphabet) tops.push_back({overlap(on, s.codebook().fingerprint(char32_t(uint8_t(c)))), c});
+                std::sort(tops.rbegin(), tops.rend());
+                j += "],\"top\":[";
+                for (int r = 0; r < 3; ++r) {
+                    std::snprintf(b, sizeof b, "%s[\"%c\",%.3f]", r ? "," : "", tops[r].second == ' ' ? '_' : tops[r].second, tops[r].first);
+                    j += b;
+                }
+                j += "]}";
+                std::printf("INSPECT %s\n", j.c_str());
+            }
+            s.silence(150, false);
+            tick += 300 + total;
         } else if (op == "spell" && cfg.word_shape > 0.5f) {
             // spell:WORD:N:REST - spelling aloud (own voice, dev/design-voice.md). Cosmos hears the word as its shape;
             // then a teacher spells it, and Cosmos hears each letter while its mouth is shown the NEXT letter (one beat

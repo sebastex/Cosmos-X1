@@ -119,6 +119,18 @@ def script(test):
         random.Random(5).shuffle(order)
         t = ['still:1'] + [f'rest:120;assoc:{w}:40' for w in order] + ['rest:300'] + [f'rest:120;assoc:{w}:40' for w in order]
         return ';'.join(out + t)
+    if test == 'inspect':  # full-path trace: 5 words heard, 5 read, 5 spelled (mixed lessons), then INSPECT each kind
+        W = quick.words(100)
+        hearW, readW, spellW = W[:5], W[5:10], W[10:15]
+        out = ['lexicon:' + ','.join(W + NEW)]
+        for r in range(1, ROUNDS + 1):
+            items = [('say', w) for w in hearW] + [('read', w) for w in readW] + [('spell', w) for w in spellW]
+            random.Random(r).shuffle(items)
+            out += [f'{op}:{w}:1:40' for op, w in items]
+        t = ['still:1']
+        t += [f'inspect:{w}:hear:40' for w in hearW[:2]] + [f'inspect:{w}:read:40' for w in readW[:2]]
+        t += [f'inspect:{w}:plan:40' for w in spellW[:2]] + [f'inspect:{NEW[0]}:hear:40']
+        return ';'.join(out + t)
     if test.startswith('spell'):  # own voice: spelling lessons (hear the shape, then the letters), then it spells alone
         words = quick.words(100)[:int(test[5:])]
         t = ['still:1'] + [f'rest:150;spellout:{w}' for w in words + NEW]
